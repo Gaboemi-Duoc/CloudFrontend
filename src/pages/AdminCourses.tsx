@@ -3,6 +3,16 @@ import { useAuth } from "react-oidc-context";
 import { api } from "../api";
 import type { Course, Enrollment, Payment } from "../types";
 
+// Función para formatear en pesos chilenos (CLP)
+const formatCLP = (value?: number) => {
+	if (!value || value === 0) return "Gratis";
+	return new Intl.NumberFormat('es-CL', {
+		style: 'currency',
+		currency: 'CLP',
+		maximumFractionDigits: 0
+	}).format(value);
+};
+
 export default function AdminCourses() {
 	const auth = useAuth();
 	const token = auth.user?.id_token ?? "";
@@ -53,7 +63,7 @@ export default function AdminCourses() {
 	};
 
 	const onDelete = async (id: number) => {
-		if (!confirm("Delete this course?")) return;
+		if (!confirm("¿Eliminar este curso?")) return;
 		try {
 			await api.adminDeleteCourse(token, id);
 			if (selected === id) setSelected(null);
@@ -77,12 +87,11 @@ export default function AdminCourses() {
 		}
 	};
 
-	// --- Nueva función para guardar el precio ---
 	const onSavePrice = async (id: number) => {
 		try {
 			await api.adminUpdateCoursePrice(token, id, editPriceValue);
 			setEditingPriceId(null);
-			setTimeout(() => load(), 1500); // Esperar a que Kafka/Lambda actualice
+			setTimeout(() => load(), 1500);
 		} catch (e) {
 			setError(e instanceof Error ? e.message : String(e));
 		}
@@ -91,9 +100,9 @@ export default function AdminCourses() {
 	const onGenerateReport = async () => {
 		try {
 			setGenerating(true);
-			setReportMsg("Generating report...");
+			setReportMsg("Generando reporte...");
 			await api.adminGenerateReport(token);
-			setReportMsg(`✅ Report generation initiated! Check notifications in a few seconds.`);
+			setReportMsg(`✅ ¡Generación de reporte iniciada! Revisa las notificaciones en unos segundos.`);
 		} catch (e) {
 			setReportMsg(`❌ Error: ${e instanceof Error ? e.message : String(e)}`);
 		} finally {
@@ -103,19 +112,19 @@ export default function AdminCourses() {
 
 	return (
 		<section>
-			<h1>Admin · Courses</h1>
+			<h1>Admin · Cursos</h1>
 			{error && <p className="error">{error}</p>}
 
 			{/* --- REPORT GENERATION UI --- */}
 			<div className="card" style={{ marginBottom: "1.5rem" }}>
 				<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-					<h3 style={{ margin: 0 }}>💸 Recent payments (Kafka stream)</h3>
+					<h3 style={{ margin: 0 }}>💸 Pagos recientes (Kafka stream)</h3>
 					<div>
 						<button onClick={() => load()} style={{ marginRight: "0.5rem" }}>
-							Refresh
+							Actualizar
 						</button>
 						<button onClick={onGenerateReport} disabled={generating}>
-							{generating ? "Generating…" : "Generate Report"}
+							{generating ? "Generando…" : "Generar Reporte"}
 						</button>
 					</div>
 				</div>
@@ -124,11 +133,11 @@ export default function AdminCourses() {
 				<table style={{ marginTop: "0.75rem" }}>
 					<thead>
 						<tr>
-							<th>Payment</th>
-							<th>Student</th>
-							<th>Course</th>
-							<th>Amount</th>
-							<th>Status</th>
+							<th>Pago</th>
+							<th>Estudiante</th>
+							<th>Curso</th>
+							<th>Monto</th>
+							<th>Estado</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -137,12 +146,12 @@ export default function AdminCourses() {
 								<td><code>{p.id.slice(0, 8)}…</code></td>
 								<td>{p.student_id}</td>
 								<td>{p.course_name}</td>
-								<td>{(p.amount / 100).toFixed(2)} {p.currency}</td>
+								<td>{formatCLP(p.amount)}</td>
 								<td>{p.status}</td>
 							</tr>
 						))}
 						{payments.length === 0 && (
-							<tr><td colSpan={5} className="muted">No payments yet.</td></tr>
+							<tr><td colSpan={5} className="muted">No hay pagos todavía.</td></tr>
 						)}
 					</tbody>
 				</table>
@@ -155,21 +164,21 @@ export default function AdminCourses() {
 					void onCreate();
 				}}
 			>
-				<h3>Create course</h3>
-				<input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-				<input placeholder="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
-				<input placeholder="Teacher email (Cognito)" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} required />
-				<input type="number" placeholder="Price" value={price} onChange={(e) => setPrice(parseInt(e.target.value) || 0)} min="0" />
-				<button type="submit">Create</button>
+				<h3>Crear curso</h3>
+				<input placeholder="Nombre" value={name} onChange={(e) => setName(e.target.value)} required />
+				<input placeholder="Descripción" value={description} onChange={(e) => setDescription(e.target.value)} />
+				<input placeholder="Email del profesor (Cognito)" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} required />
+				<input type="number" placeholder="Precio en CLP (ej: 10000)" value={price} onChange={(e) => setPrice(parseInt(e.target.value) || 0)} min="0" />
+				<button type="submit">Crear</button>
 			</form>
 
 			<table className="card">
 				<thead>
 					<tr>
 						<th>ID</th>
-						<th>Name</th>
-						<th>Teacher</th>
-						<th>Price</th>
+						<th>Nombre</th>
+						<th>Profesor</th>
+						<th>Precio</th>
 						<th />
 					</tr>
 				</thead>
@@ -180,31 +189,30 @@ export default function AdminCourses() {
 							<td>{c.name}</td>
 							<td>{c.teacher_id}</td>
 							<td>
-								{/* --- Lógica de edición en línea para el precio --- */}
 								{editingPriceId === c.id ? (
 									<div style={{ display: "flex", gap: "5px" }}>
 										<input
 											type="number"
 											value={editPriceValue}
 											onChange={(e) => setEditPriceValue(parseInt(e.target.value) || 0)}
-											style={{ width: "80px" }}
+											style={{ width: "100px" }}
 										/>
-										<button onClick={() => onSavePrice(c.id)}>Save</button>
-										<button onClick={() => setEditingPriceId(null)}>Cancel</button>
+										<button onClick={() => onSavePrice(c.id)}>Guardar</button>
+										<button onClick={() => setEditingPriceId(null)}>Cancelar</button>
 									</div>
 								) : (
 									<div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-										<span>{c.price ? `$${(c.price / 100).toFixed(2)}` : "Free"}</span>
+										<span>{formatCLP(c.price)}</span>
 										<button onClick={() => {
 											setEditingPriceId(c.id);
 											setEditPriceValue(c.price || 0);
-										}}>Edit</button>
+										}}>Editar</button>
 									</div>
 								)}
 							</td>
 							<td>
-								<button onClick={() => onSelect(c.id)}>Students</button>{" "}
-								<button onClick={() => onDelete(c.id)}>Delete</button>
+								<button onClick={() => onSelect(c.id)}>Estudiantes</button>{" "}
+								<button onClick={() => onDelete(c.id)}>Eliminar</button>
 							</td>
 						</tr>
 					))}
@@ -213,10 +221,10 @@ export default function AdminCourses() {
 
 			{selected !== null && (
 				<div className="card">
-					<h3>Enrolled students of course #{selected}</h3>
+					<h3>Estudiantes inscritos en el curso #{selected}</h3>
 					<form onSubmit={(e) => { e.preventDefault(); void onEnroll(); }}>
-						<input placeholder="Student email (Cognito)" value={studentEmail} onChange={(e) => setStudentEmail(e.target.value)} required />
-						<button type="submit">Enroll</button>
+						<input placeholder="Email del estudiante (Cognito)" value={studentEmail} onChange={(e) => setStudentEmail(e.target.value)} required />
+						<button type="submit">Inscribir</button>
 					</form>
 					<ul>
 						{students.map((s) => (

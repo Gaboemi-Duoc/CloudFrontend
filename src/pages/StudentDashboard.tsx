@@ -3,6 +3,15 @@ import { useAuth } from "react-oidc-context";
 import { api } from "../api";
 import type { Course, Payment, Task } from "../types";
 
+const formatCLP = (value?: number) => {
+	if (!value || value === 0) return "Gratis";
+	return new Intl.NumberFormat('es-CL', {
+		style: 'currency',
+		currency: 'CLP',
+		maximumFractionDigits: 0
+	}).format(value);
+};
+
 export default function StudentDashboard() {
 	const auth = useAuth();
 	const token = auth.user?.id_token ?? "";
@@ -50,11 +59,9 @@ export default function StudentDashboard() {
 		setPayingCourseId(course.id);
 		setError(null);
 		try {
-			// 1. Iniciar el pago
 			const initial = await api.studentPayForCourse(token, course.id);
 			setActivePayment(initial);
 
-			// 2. Polling (esperar al consumidor de Kafka)
 			let current = initial;
 			for (let i = 0; i < 15; i++) {
 				await new Promise((r) => setTimeout(r, 1000));
@@ -66,17 +73,15 @@ export default function StudentDashboard() {
 						break;
 					}
 				} catch (pollError) {
-					// Ignorar el 404 porque el consumidor de Kafka aún no ha guardado en DynamoDB
 					if (pollError instanceof Error && !pollError.message.includes("404")) {
-						throw pollError; // Si es otro error (ej. 500), sí detenemos el flujo
+						throw pollError;
 					}
 				}
 			}
 
 			if (current.status === "failed") {
-				setError(current.failure_reason ?? "Payment failed");
+				setError(current.failure_reason ?? "El pago falló");
 			} else if (current.status === "completed") {
-				// El pago se completó y el alumno ya está inscrito
 				await reload();
 			} else {
 				setError("El pago está tardando más de lo esperado. Revisa tu historial en unos minutos.");
@@ -91,26 +96,25 @@ export default function StudentDashboard() {
 
 	return (
 		<section>
-			<h1>Student dashboard</h1>
+			<h1>Panel de Estudiante</h1>
 			{error && <p className="error">{error}</p>}
 
 			{activePayment && (
 				<div className="card" style={{ borderLeft: "4px solid #2563eb" }}>
-					<h3>💳 Processing payment…</h3>
+					<h3>💳 Procesando pago…</h3>
 					<p>
-						Course: <b>{activePayment.course_name}</b> ·{" "}
-						{(activePayment.amount / 100).toFixed(2)}{" "}
-						{activePayment.currency}
+						Curso: <b>{activePayment.course_name}</b> ·{" "}
+						{formatCLP(activePayment.amount)}{" "}
 					</p>
 					<p>
-						Kafka status:{" "}
+						Estado Kafka:{" "}
 						<code>{activePayment.status}</code>
 					</p>
 				</div>
 			)}
 
 			<div className="card">
-				<h3>My courses</h3>
+				<h3>Mis cursos</h3>
 				<ul>
 					{mine.map((c) => (
 						<li key={c.id}>
@@ -118,50 +122,50 @@ export default function StudentDashboard() {
 							<span className="muted">({c.teacher_id})</span>
 						</li>
 					))}
-					{mine.length === 0 && <li>Not enrolled in any course yet.</li>}
+					{mine.length === 0 && <li>Aún no estás inscrito en ningún curso.</li>}
 				</ul>
 			</div>
 
 			<div className="card">
-				<h3>Available courses</h3>
+				<h3>Cursos disponibles</h3>
 				<ul>
 					{available.map((c) => {
-						const price = (c.price ?? 0) / 100;
+						const isFree = !c.price || c.price === 0;
 						const isPaying = payingCourseId === c.id;
 						return (
 							<li key={c.id}>
 								#{c.id} — {c.name}{" "}
 								<span className="muted">
-									{price > 0 ? `$${price.toFixed(2)}` : "Free"}
+									{formatCLP(c.price)}
 								</span>{" "}
 								<button
 									disabled={isPaying || payingCourseId !== null}
 									onClick={() =>
-										price > 0 ? void payAndEnroll(c) : void enrollFree(c.id)
+										isFree ? void enrollFree(c.id) : void payAndEnroll(c)
 									}
 								>
 									{isPaying
-										? "Paying…"
-										: price > 0
-											? "Buy & Enroll"
-											: "Enroll"}
+										? "Pagando…"
+										: isFree
+											? "Inscribirse"
+											: "Comprar e Inscribirse"}
 								</button>
 							</li>
 						);
 					})}
-					{available.length === 0 && <li>No courses available.</li>}
+					{available.length === 0 && <li>No hay cursos disponibles.</li>}
 				</ul>
 			</div>
 
 			<div className="card">
-				<h3>Payment history</h3>
+				<h3>Historial de pagos</h3>
 				<table>
 					<thead>
 						<tr>
-							<th>Payment</th>
-							<th>Course</th>
-							<th>Amount</th>
-							<th>Status</th>
+							<th>Pago</th>
+							<th>Curso</th>
+							<th>Monto</th>
+							<th>Estado</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -172,7 +176,7 @@ export default function StudentDashboard() {
 								</td>
 								<td>{p.course_name}</td>
 								<td>
-									{(p.amount / 100).toFixed(2)} {p.currency}
+									{formatCLP(p.amount)}
 								</td>
 								<td>
 									<span
@@ -192,7 +196,7 @@ export default function StudentDashboard() {
 						{payments.length === 0 && (
 							<tr>
 								<td colSpan={4} className="muted">
-									No payments yet.
+									No hay pagos todavía.
 								</td>
 							</tr>
 						)}
@@ -201,16 +205,16 @@ export default function StudentDashboard() {
 			</div>
 
 			<div className="card">
-				<h3>My tasks</h3>
+				<h3>Mis tareas</h3>
 				<ul>
 					{tasks.map((t) => (
 						<li key={t.id}>
-							<b>{t.title}</b> (course #{t.course_id})
-							{t.due_date ? ` — due ${t.due_date}` : ""}
+							<b>{t.title}</b> (curso #{t.course_id})
+							{t.due_date ? ` — vence ${t.due_date}` : ""}
 							{t.description && <div className="muted">{t.description}</div>}
 						</li>
 					))}
-					{tasks.length === 0 && <li>No tasks assigned.</li>}
+					{tasks.length === 0 && <li>No tienes tareas asignadas.</li>}
 				</ul>
 			</div>
 		</section>
