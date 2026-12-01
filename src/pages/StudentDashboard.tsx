@@ -113,15 +113,40 @@ export default function StudentDashboard() {
 				</div>
 			)}
 
+			{/* --- MIS CURSOS Y SUS TAREAS ANIDADAS --- */}
 			<div className="card">
 				<h3>Mis cursos</h3>
 				<ul>
-					{mine.map((c) => (
-						<li key={c.id}>
-							#{c.id} — {c.name}{" "}
-							<span className="muted">({c.teacher_id})</span>
-						</li>
-					))}
+					{mine.map((c) => {
+						// Filtramos las tareas que pertenecen a este curso
+						const courseTasks = tasks.filter((t) => t.course_id === c.id);
+
+						return (
+							<li key={c.id} style={{ marginBottom: "1.5rem" }}>
+								<div style={{ fontSize: "1.1em", marginBottom: "0.5rem" }}>
+									<strong>#{c.id} — {c.name}</strong>{" "}
+									<span className="muted">({c.teacher_id})</span>
+								</div>
+								
+								{/* Lista anidada de tareas */}
+								{courseTasks.length > 0 ? (
+									<ul style={{ marginTop: "0", marginLeft: "1.5rem", padding: "0" }}>
+										{courseTasks.map((t) => (
+											<li key={t.id} style={{ marginBottom: "0.5rem" }}>
+												📝 <b>{t.title}</b>
+												{t.due_date ? ` — vence ${t.due_date}` : ""}
+												{t.description && <div className="muted" style={{ fontSize: "0.9em" }}>{t.description}</div>}
+											</li>
+										))}
+									</ul>
+								) : (
+									<div className="muted" style={{ marginLeft: "1.5rem", fontSize: "0.9em" }}>
+										No hay tareas asignadas para este curso.
+									</div>
+								)}
+							</li>
+						);
+					})}
 					{mine.length === 0 && <li>Aún no estás inscrito en ningún curso.</li>}
 				</ul>
 			</div>
@@ -202,20 +227,6 @@ export default function StudentDashboard() {
 						)}
 					</tbody>
 				</table>
-			</div>
-
-			<div className="card">
-				<h3>Mis tareas</h3>
-				<ul>
-					{tasks.map((t) => (
-						<li key={t.id}>
-							<b>{t.title}</b> (curso #{t.course_id})
-							{t.due_date ? ` — vence ${t.due_date}` : ""}
-							{t.description && <div className="muted">{t.description}</div>}
-						</li>
-					))}
-					{tasks.length === 0 && <li>No tienes tareas asignadas.</li>}
-				</ul>
 			</div>
 		</section>
 	);
