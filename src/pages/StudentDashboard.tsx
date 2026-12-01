@@ -50,25 +50,36 @@ export default function StudentDashboard() {
 		setPayingCourseId(course.id);
 		setError(null);
 		try {
-			// 1. Kick off payment — Lambda produces payment.initiated to Kafka
+			// 1. Iniciar el pago
 			const initial = await api.studentPayForCourse(token, course.id);
 			setActivePayment(initial);
 
-			// 2. Poll until the Kafka consumers settle the state
+			// 2. Polling (esperar al consumidor de Kafka)
 			let current = initial;
 			for (let i = 0; i < 15; i++) {
 				await new Promise((r) => setTimeout(r, 1000));
-				current = await api.studentGetPayment(token, initial.id);
-				setActivePayment(current);
-				if (current.status === "completed" || current.status === "failed")
-					break;
+				
+				try {
+					current = await api.studentGetPayment(token, initial.id);
+					setActivePayment(current);
+					if (current.status === "completed" || current.status === "failed") {
+						break;
+					}
+				} catch (pollError) {
+					// Ignorar el 404 porque el consumidor de Kafka aún no ha guardado en DynamoDB
+					if (pollError instanceof Error && !pollError.message.includes("404")) {
+						throw pollError; // Si es otro error (ej. 500), sí detenemos el flujo
+					}
+				}
 			}
 
 			if (current.status === "failed") {
 				setError(current.failure_reason ?? "Payment failed");
 			} else if (current.status === "completed") {
-				// Enrollment is now visible
+				// El pago se completó y el alumno ya está inscrito
 				await reload();
+			} else {
+				setError("El pago está tardando más de lo esperado. Revisa tu historial en unos minutos.");
 			}
 		} catch (e: unknown) {
 			setError(e instanceof Error ? e.message : String(e));
@@ -88,7 +99,7 @@ export default function StudentDashboard() {
 					<h3>💳 Processing payment…</h3>
 					<p>
 						Course: <b>{activePayment.course_name}</b> ·{" "}
-						{(activePayment.amount_cents / 100).toFixed(2)}{" "}
+						{(activePayment.amount / 100).toFixed(2)}{" "}
 						{activePayment.currency}
 					</p>
 					<p>
@@ -115,7 +126,7 @@ export default function StudentDashboard() {
 				<h3>Available courses</h3>
 				<ul>
 					{available.map((c) => {
-						const price = (c.price_cents ?? 0) / 100;
+						const price = (c.price ?? 0) / 100;
 						const isPaying = payingCourseId === c.id;
 						return (
 							<li key={c.id}>
@@ -161,7 +172,7 @@ export default function StudentDashboard() {
 								</td>
 								<td>{p.course_name}</td>
 								<td>
-									{(p.amount_cents / 100).toFixed(2)} {p.currency}
+									{(p.amount / 100).toFixed(2)} {p.currency}
 								</td>
 								<td>
 									<span

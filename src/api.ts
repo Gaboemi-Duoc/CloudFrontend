@@ -33,7 +33,7 @@ export const api = {
 	adminListCourses: (t: string) => request<Course[]>("/admin/courses", t),
 	adminCreateCourse: (
 		t: string,
-		body: { name: string; description?: string; teacherId: string },
+		body: { name: string; description?: string; teacherId: string; price?: number },
 	) =>
 		request<Course>("/admin/courses", t, {
 			method: "POST",

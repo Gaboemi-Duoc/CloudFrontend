@@ -9,7 +9,7 @@ export interface Course {
 	name: string;
 	description?: string;
 	teacher_id: string;
-	price_cents?: number; // NEW — 0 or undefined = free
+	price?: number;
 	created_at: string;
 }
 
@@ -41,7 +41,7 @@ export interface Payment {
 	course_id: number;
 	course_name: string;
 	student_id: string;
-	amount_cents: number;
+	amount: number;
 	currency: string;
 	status: PaymentStatus;
 	created_at: string;

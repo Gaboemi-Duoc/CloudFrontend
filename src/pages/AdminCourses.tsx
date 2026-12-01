@@ -14,15 +14,18 @@ export default function AdminCourses() {
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
 	const [teacherId, setTeacherId] = useState("");
+	const [price, setPrice] = useState(0); // <-- Nuevo campo
 	const [studentEmail, setStudentEmail] = useState("");
 
 	const [generating, setGenerating] = useState(false);
 	const [reportMsg, setReportMsg] = useState("");
 	const [payments, setPayments] = useState<Payment[]>([]);
 
-	const load = () =>
+	// FIX: Se agregaron las llaves {} para que ambas promesas se ejecuten dentro de load()
+	const load = () => {
 		api.adminListCourses(token).then(setCourses).catch((e) => setError(e.message));
 		api.adminListPayments(token).then(setPayments).catch(() => {});
+	};
 
 	useEffect(() => {
 		if (token) load();
@@ -30,10 +33,11 @@ export default function AdminCourses() {
 
 	const onCreate = async () => {
 		try {
-			await api.adminCreateCourse(token, { name, description, teacherId });
+			await api.adminCreateCourse(token, { name, description, teacherId, price: price });
 			setName("");
 			setDescription("");
 			setTeacherId("");
+			setPrice(0);
 			setTimeout(() => load(), 1500); 
 		} catch (e) {
 			setError(e instanceof Error ? e.message : String(e));
@@ -120,7 +124,7 @@ export default function AdminCourses() {
 								<td><code>{p.id.slice(0, 8)}…</code></td>
 								<td>{p.student_id}</td>
 								<td>{p.course_name}</td>
-								<td>{(p.amount_cents / 100).toFixed(2)} {p.currency}</td>
+								<td>{(p.amount / 100).toFixed(2)} {p.currency}</td>
 								<td>{p.status}</td>
 							</tr>
 						))}
@@ -156,6 +160,14 @@ export default function AdminCourses() {
 					onChange={(e) => setTeacherId(e.target.value)}
 					required
 				/>
+				{/* Nuevo input para el precio del curso en centavos */}
+				<input
+					type="number"
+					placeholder="Price"
+					value={price}
+					onChange={(e) => setPrice(parseInt(e.target.value) || 0)}
+					min="0"
+				/>
 				<button type="submit">Create</button>
 			</form>
 
@@ -165,6 +177,7 @@ export default function AdminCourses() {
 						<th>ID</th>
 						<th>Name</th>
 						<th>Teacher</th>
+						<th>Price</th> {/* Nueva columna visual */}
 						<th />
 					</tr>
 				</thead>
@@ -174,6 +187,7 @@ export default function AdminCourses() {
 							<td>{c.id}</td>
 							<td>{c.name}</td>
 							<td>{c.teacher_id}</td>
+							<td>{c.price ? `$${(c.price / 100).toFixed(2)}` : "Free"}</td>
 							<td>
 								<button onClick={() => onSelect(c.id)}>Students</button>{" "}
 								<button onClick={() => onDelete(c.id)}>Delete</button>
