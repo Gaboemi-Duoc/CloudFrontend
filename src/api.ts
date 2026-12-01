@@ -59,6 +59,11 @@ export const api = {
 		}),
 	adminListPayments: (t: string) =>
 		request<Payment[]>("/admin/payments", t),
+	adminUpdateCoursePrice: (t: string, id: number, price: number) =>
+		request<Course>(`/admin/courses/${id}/price`, t, {
+			method: "PUT",
+			body: JSON.stringify({ price }),
+		}),
 
 	// --- Teacher ---
 	teacherMyCourses: (t: string) => request<Course[]>("/teacher/courses", t),

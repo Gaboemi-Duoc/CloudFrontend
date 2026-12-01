@@ -14,14 +14,17 @@ export default function AdminCourses() {
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
 	const [teacherId, setTeacherId] = useState("");
-	const [price, setPrice] = useState(0); // <-- Nuevo campo
+	const [price, setPrice] = useState(0);
 	const [studentEmail, setStudentEmail] = useState("");
+
+	// --- Nuevos estados para editar el precio ---
+	const [editingPriceId, setEditingPriceId] = useState<number | null>(null);
+	const [editPriceValue, setEditPriceValue] = useState<number>(0);
 
 	const [generating, setGenerating] = useState(false);
 	const [reportMsg, setReportMsg] = useState("");
 	const [payments, setPayments] = useState<Payment[]>([]);
 
-	// FIX: Se agregaron las llaves {} para que ambas promesas se ejecuten dentro de load()
 	const load = () => {
 		api.adminListCourses(token).then(setCourses).catch((e) => setError(e.message));
 		api.adminListPayments(token).then(setPayments).catch(() => {});
@@ -33,7 +36,7 @@ export default function AdminCourses() {
 
 	const onCreate = async () => {
 		try {
-			await api.adminCreateCourse(token, { name, description, teacherId, price: price });
+			await api.adminCreateCourse(token, { name, description, teacherId, price });
 			setName("");
 			setDescription("");
 			setTeacherId("");
@@ -57,7 +60,7 @@ export default function AdminCourses() {
 			setTimeout(() => load(), 1500);
 		} catch (e) {
 			setError(e instanceof Error ? e.message : String(e));
-			load(); // If it fails, reload the true state to bring it back
+			load();
 		}
 	};
 
@@ -74,7 +77,17 @@ export default function AdminCourses() {
 		}
 	};
 
-	// --- Report Generation Handler ---
+	// --- Nueva función para guardar el precio ---
+	const onSavePrice = async (id: number) => {
+		try {
+			await api.adminUpdateCoursePrice(token, id, editPriceValue);
+			setEditingPriceId(null);
+			setTimeout(() => load(), 1500); // Esperar a que Kafka/Lambda actualice
+		} catch (e) {
+			setError(e instanceof Error ? e.message : String(e));
+		}
+	};
+
 	const onGenerateReport = async () => {
 		try {
 			setGenerating(true);
@@ -143,31 +156,10 @@ export default function AdminCourses() {
 				}}
 			>
 				<h3>Create course</h3>
-				<input
-					placeholder="Name"
-					value={name}
-					onChange={(e) => setName(e.target.value)}
-					required
-				/>
-				<input
-					placeholder="Description"
-					value={description}
-					onChange={(e) => setDescription(e.target.value)}
-				/>
-				<input
-					placeholder="Teacher email (Cognito)"
-					value={teacherId}
-					onChange={(e) => setTeacherId(e.target.value)}
-					required
-				/>
-				{/* Nuevo input para el precio del curso en centavos */}
-				<input
-					type="number"
-					placeholder="Price"
-					value={price}
-					onChange={(e) => setPrice(parseInt(e.target.value) || 0)}
-					min="0"
-				/>
+				<input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+				<input placeholder="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
+				<input placeholder="Teacher email (Cognito)" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} required />
+				<input type="number" placeholder="Price" value={price} onChange={(e) => setPrice(parseInt(e.target.value) || 0)} min="0" />
 				<button type="submit">Create</button>
 			</form>
 
@@ -177,7 +169,7 @@ export default function AdminCourses() {
 						<th>ID</th>
 						<th>Name</th>
 						<th>Teacher</th>
-						<th>Price</th> {/* Nueva columna visual */}
+						<th>Price</th>
 						<th />
 					</tr>
 				</thead>
@@ -187,7 +179,29 @@ export default function AdminCourses() {
 							<td>{c.id}</td>
 							<td>{c.name}</td>
 							<td>{c.teacher_id}</td>
-							<td>{c.price ? `$${(c.price / 100).toFixed(2)}` : "Free"}</td>
+							<td>
+								{/* --- Lógica de edición en línea para el precio --- */}
+								{editingPriceId === c.id ? (
+									<div style={{ display: "flex", gap: "5px" }}>
+										<input
+											type="number"
+											value={editPriceValue}
+											onChange={(e) => setEditPriceValue(parseInt(e.target.value) || 0)}
+											style={{ width: "80px" }}
+										/>
+										<button onClick={() => onSavePrice(c.id)}>Save</button>
+										<button onClick={() => setEditingPriceId(null)}>Cancel</button>
+									</div>
+								) : (
+									<div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+										<span>{c.price ? `$${(c.price / 100).toFixed(2)}` : "Free"}</span>
+										<button onClick={() => {
+											setEditingPriceId(c.id);
+											setEditPriceValue(c.price || 0);
+										}}>Edit</button>
+									</div>
+								)}
+							</td>
 							<td>
 								<button onClick={() => onSelect(c.id)}>Students</button>{" "}
 								<button onClick={() => onDelete(c.id)}>Delete</button>
@@ -200,18 +214,8 @@ export default function AdminCourses() {
 			{selected !== null && (
 				<div className="card">
 					<h3>Enrolled students of course #{selected}</h3>
-					<form
-						onSubmit={(e) => {
-							e.preventDefault();
-							void onEnroll();
-						}}
-					>
-						<input
-							placeholder="Student email (Cognito)"
-							value={studentEmail}
-							onChange={(e) => setStudentEmail(e.target.value)}
-							required
-						/>
+					<form onSubmit={(e) => { e.preventDefault(); void onEnroll(); }}>
+						<input placeholder="Student email (Cognito)" value={studentEmail} onChange={(e) => setStudentEmail(e.target.value)} required />
 						<button type="submit">Enroll</button>
 					</form>
 					<ul>
