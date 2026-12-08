@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "react-oidc-context";
 import { api } from "../api";
 import type { Course, Payment, Task } from "../types";
-import { CreditCard, BookOpen, FileText, CheckCircle2, XCircle, Clock, ShoppingCart } from "lucide-react";
+import { CreditCard, BookOpen, FileText, ShoppingCart } from "lucide-react";
 
 const formatCLP = (value?: number) => {
 	if (!value || value === 0) return "Gratis";

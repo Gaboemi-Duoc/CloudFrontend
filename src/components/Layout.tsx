@@ -1,7 +1,7 @@
 import { Link, Outlet } from "react-router-dom";
 import { useAuth } from "react-oidc-context";
-import { cognitoLogoutUrl } from "../auth";
-import { LogOut, Cloud, LayoutDashboard } from "lucide-react"; // Iconos
+import { cognitoLogoutUrl } from "../auth";// Cambia esta línea:
+import { LogOut, Cloud } from "lucide-react";
 
 export default function Layout() {
 	const auth = useAuth();

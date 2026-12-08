@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "react-oidc-context";
 import { api } from "../api";
 import type { Course, Enrollment, Payment } from "../types";
-import { BarChart3, Plus, Edit2, Trash2, Check, X, CreditCard } from "lucide-react";
+import { BarChart3, Plus, Edit2, Trash2, Check, X } from "lucide-react";
 
 const formatCLP = (value?: number) => {
 	if (!value || value === 0) return "Gratis";
